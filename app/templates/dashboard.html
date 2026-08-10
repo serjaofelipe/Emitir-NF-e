@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - NF-e SaaS{% endblock %}
+
+{% block content %}
+<div class="mb-8 animate-fadeIn">
+    <h1 class="text-3xl font-bold text-white mb-2">Bem-vindo ao NF-e SaaS</h1>
+    <p class="text-gray-400">Visão geral do seu faturamento</p>
+</div>
+
+<!-- Metrics Cards -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+    <div class="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl hover:bg-white/10 transition-colors group">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-400 text-sm font-medium">Notas Emitidas</h3>
+            <div class="p-2 bg-blue-500/10 rounded-lg text-blue-400 group-hover:bg-blue-500/20 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-bold text-white">0</p>
+    </div>
+    
+    <div class="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl hover:bg-white/10 transition-colors group">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-400 text-sm font-medium">Autorizadas</h3>
+            <div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400 group-hover:bg-emerald-500/20 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-bold text-white">0</p>
+    </div>
+
+    <div class="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl hover:bg-white/10 transition-colors group">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-400 text-sm font-medium">Rejeitadas</h3>
+            <div class="p-2 bg-rose-500/10 rounded-lg text-rose-400 group-hover:bg-rose-500/20 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </div>
+        </div>
+        <p class="text-3xl font-bold text-white">0</p>
+    </div>
+
+    <div class="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl hover:bg-white/10 transition-colors group">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-400 text-sm font-medium">Valor Total</h3>
+            <div class="p-2 bg-amber-500/10 rounded-lg text-amber-400 group-hover:bg-amber-500/20 transition-colors">
+                <span class="font-bold">R$</span>
+            </div>
+        </div>
+        <p class="text-3xl font-bold text-white">0,00</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+    <!-- Status SEFAZ -->
+    <div class="p-6 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl lg:col-span-1">
+        <h2 class="text-lg font-semibold text-white mb-4">Status SEFAZ</h2>
+        <p class="text-sm text-gray-400 mb-6">Verifique a disponibilidade dos serviços da SEFAZ para o seu estado.</p>
+        
+        <button onclick="checkSefazStatus()" id="btnStatus" class="w-full py-2.5 px-4 bg-white/10 hover:bg-white/20 text-white font-medium rounded-lg transition-colors border border-white/10 flex items-center justify-center">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            Verificar Status
+        </button>
+        
+        <div id="sefazResult" class="mt-4 hidden p-4 rounded-lg bg-gray-900/50 border border-white/5 text-sm">
+            <div class="flex items-center space-x-2">
+                <div id="sefazIndicator" class="w-2 h-2 rounded-full"></div>
+                <span id="sefazText" class="font-medium text-white"></span>
+            </div>
+            <p id="sefazReason" class="text-gray-400 mt-1 text-xs"></p>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="p-6 rounded-xl bg-gradient-to-br from-indigo-900/50 to-purple-900/50 border border-indigo-500/20 backdrop-blur-sm shadow-xl lg:col-span-2 flex flex-col justify-center items-center text-center">
+        <h2 class="text-2xl font-bold text-white mb-2">Pronto para faturar?</h2>
+        <p class="text-indigo-200 mb-6">Emita sua próxima Nota Fiscal Eletrônica em poucos passos.</p>
+        <a href="/dashboard/emitir" class="py-3 px-8 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-400 hover:to-purple-400 text-white font-semibold rounded-lg shadow-lg shadow-indigo-500/25 transition-all transform hover:scale-105">
+            Emitir Nova NF-e
+        </a>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm shadow-xl overflow-hidden">
+    <div class="p-6 border-b border-white/10">
+        <h2 class="text-lg font-semibold text-white">Últimas Notas Fiscais</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-black/20 text-gray-400">
+                <tr>
+                    <th class="px-6 py-4 font-medium">Chave</th>
+                    <th class="px-6 py-4 font-medium">Status</th>
+                    <th class="px-6 py-4 font-medium">Data</th>
+                    <th class="px-6 py-4 font-medium">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="notasTable" class="divide-y divide-white/5">
+                <tr>
+                    <td colspan="4" class="px-6 py-8 text-center text-gray-500">
+                        Carregando notas...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    async function loadNotas() {
+        try {
+            const res = await fetch('/api/v1/nfe/?limit=5');
+            const data = await res.json();
+            const tbody = document.getElementById('notasTable');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-500">Nenhuma nota encontrada.</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = data.map(nota => {
+                let statusBadge = '';
+                if(nota.status === 'Autorizada') statusBadge = '<span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 rounded-full text-xs font-medium border border-emerald-500/20">Autorizada</span>';
+                else if(nota.status === 'Rejeitada') statusBadge = '<span class="px-2.5 py-1 bg-rose-500/10 text-rose-400 rounded-full text-xs font-medium border border-rose-500/20">Rejeitada</span>';
+                else statusBadge = '<span class="px-2.5 py-1 bg-amber-500/10 text-amber-400 rounded-full text-xs font-medium border border-amber-500/20">Pendente</span>';
+                
+                return `
+                    <tr class="hover:bg-white/5 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-300 text-xs">${nota.chave || 'N/A'}</td>
+                        <td class="px-6 py-4">${statusBadge}</td>
+                        <td class="px-6 py-4 text-gray-400">${nota.data_emissao ? new Date(nota.data_emissao).toLocaleDateString('pt-BR') : '-'}</td>
+                        <td class="px-6 py-4 space-x-3">
+                            ${nota.chave && nota.status === 'Autorizada' ? `
+                                <a href="/api/v1/nfe/${nota.chave}/danfe" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-medium text-xs uppercase tracking-wider">DANFE</a>
+                                <a href="/api/v1/nfe/${nota.chave}/xml" target="_blank" class="text-purple-400 hover:text-purple-300 font-medium text-xs uppercase tracking-wider">XML</a>
+                            ` : '-'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function checkSefazStatus() {
+        const btn = document.getElementById('btnStatus');
+        const resDiv = document.getElementById('sefazResult');
+        const ind = document.getElementById('sefazIndicator');
+        const txt = document.getElementById('sefazText');
+        const reason = document.getElementById('sefazReason');
+        
+        btn.disabled = true;
+        btn.innerHTML = 'Verificando...';
+        
+        try {
+            const res = await fetch('/api/v1/sefaz/status');
+            const data = await res.json();
+            
+            resDiv.classList.remove('hidden');
+            txt.innerText = data.status || 'Erro';
+            reason.innerText = data.motivo || '';
+            
+            if(res.ok && (data.status === '107' || data.status === 'Serviço em Operação')) {
+                ind.className = 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]';
+            } else {
+                ind.className = 'w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]';
+            }
+        } catch (e) {
+            resDiv.classList.remove('hidden');
+            txt.innerText = 'Erro de Comunicação';
+            ind.className = 'w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>Verificar Novamente';
+        }
+    }
+
+    loadNotas();
+</script>
+{% endblock %}

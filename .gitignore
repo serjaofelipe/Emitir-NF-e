@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Docker
+docker-compose.override.yml
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Alembic
+alembic/versions/*
+!alembic/versions/__init__.py
+!alembic/versions/6924b50db4ed_initial.py
+
+# XSD files (If we don't want to track them, but usually they are checked in. We'll leave xsd un-ignored)

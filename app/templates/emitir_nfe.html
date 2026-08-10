@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Emitir NF-e - SaaS{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-white mb-2">Emitir Nota Fiscal</h1>
+        <p class="text-gray-400">Preencha os dados abaixo para gerar uma nova NF-e.</p>
+    </div>
+
+    <!-- Form Container -->
+    <div class="bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm p-8 shadow-2xl">
+        <form id="nfeForm" class="space-y-8">
+            <!-- Destinatário -->
+            <div>
+                <h3 class="text-lg font-medium text-white mb-4 flex items-center">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center mr-3 text-sm font-bold">1</span>
+                    Dados do Destinatário
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-1">CNPJ / CPF</label>
+                        <input type="text" id="destCnpjCpf" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-1">Razão Social / Nome</label>
+                        <input type="text" id="destNome" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-white/10">
+
+            <!-- Produtos -->
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-medium text-white flex items-center">
+                        <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center mr-3 text-sm font-bold">2</span>
+                        Produtos
+                    </h3>
+                    <button type="button" onclick="addProduto()" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-lg transition border border-white/10">
+                        + Adicionar Produto
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="text-gray-400">
+                            <tr>
+                                <th class="pb-3 font-medium">Descrição</th>
+                                <th class="pb-3 font-medium w-24">Qtd</th>
+                                <th class="pb-3 font-medium w-32">V. Unit</th>
+                                <th class="pb-3 font-medium w-16"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="produtosBody" class="space-y-2">
+                            <!-- Injected rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <hr class="border-white/10">
+
+            <!-- Submit -->
+            <div class="flex justify-end pt-4">
+                <button type="submit" id="btnSubmit" class="py-3 px-8 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-semibold rounded-lg shadow-lg shadow-emerald-500/25 transition-all">
+                    Transmitir NF-e
+                </button>
+            </div>
+            
+            <div id="resultMsg" class="mt-4 hidden p-4 rounded-lg"></div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let prodCounter = 0;
+
+    function addProduto() {
+        prodCounter++;
+        const tr = document.createElement('tr');
+        tr.id = `prod_${prodCounter}`;
+        tr.innerHTML = `
+            <td class="py-2 pr-4"><input type="text" class="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none desc-input" placeholder="Ex: Teclado Mecânico" required></td>
+            <td class="py-2 pr-4"><input type="number" step="1" class="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none qtd-input" value="1" required></td>
+            <td class="py-2 pr-4"><input type="number" step="0.01" class="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none vunit-input" placeholder="0.00" required></td>
+            <td class="py-2 text-right"><button type="button" onclick="document.getElementById('prod_${prodCounter}').remove()" class="text-rose-400 hover:text-rose-300"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button></td>
+        `;
+        document.getElementById('produtosBody').appendChild(tr);
+    }
+
+    // Add first row on load
+    addProduto();
+
+    document.getElementById('nfeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const btn = document.getElementById('btnSubmit');
+        const msg = document.getElementById('resultMsg');
+        
+        btn.disabled = true;
+        btn.innerHTML = 'Enviando...';
+        msg.classList.add('hidden');
+        
+        const payload = {
+            destinatario: {
+                cpf_cnpj: document.getElementById('destCnpjCpf').value,
+                nome: document.getElementById('destNome').value
+            },
+            produtos: Array.from(document.querySelectorAll('#produtosBody tr')).map(tr => ({
+                descricao: tr.querySelector('.desc-input').value,
+                quantidade: parseFloat(tr.querySelector('.qtd-input').value),
+                valor_unitario: parseFloat(tr.querySelector('.vunit-input').value)
+            }))
+        };
+        
+        try {
+            const res = await fetch('/api/v1/nfe/emitir', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            const data = await res.json();
+            
+            msg.classList.remove('hidden', 'bg-emerald-500/10', 'text-emerald-400', 'bg-rose-500/10', 'text-rose-400');
+            if (res.ok) {
+                msg.classList.add('bg-emerald-500/10', 'text-emerald-400', 'border', 'border-emerald-500/20');
+                msg.innerHTML = `<strong>NF-e Emitida com sucesso!</strong><br>Chave: ${data.chave}`;
+                document.getElementById('nfeForm').reset();
+            } else {
+                msg.classList.add('bg-rose-500/10', 'text-rose-400', 'border', 'border-rose-500/20');
+                msg.innerText = data.detail || 'Erro ao emitir NF-e';
+            }
+        } catch (err) {
+            msg.classList.remove('hidden');
+            msg.classList.add('bg-rose-500/10', 'text-rose-400', 'border', 'border-rose-500/20');
+            msg.innerText = 'Erro de conexão com o servidor.';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = 'Transmitir NF-e';
+        }
+    });
+</script>
+{% endblock %}
