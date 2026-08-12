@@ -104,22 +104,23 @@ def build_nfe_xml(data, tenant) -> str:
         
     etree.SubElement(dest, 'xNome').text = data.dest.xNome
     
-    enderDest = etree.SubElement(dest, 'enderDest')
-    etree.SubElement(enderDest, 'xLgr').text = data.dest.endereco.xLgr
-    etree.SubElement(enderDest, 'nro').text = data.dest.endereco.nro
-    if getattr(data.dest.endereco, 'xCpl', None):
-        etree.SubElement(enderDest, 'xCpl').text = data.dest.endereco.xCpl
-    etree.SubElement(enderDest, 'xBairro').text = data.dest.endereco.xBairro
-    etree.SubElement(enderDest, 'cMun').text = ''.join(filter(str.isdigit, data.dest.endereco.cMun))
-    etree.SubElement(enderDest, 'xMun').text = data.dest.endereco.xMun
-    etree.SubElement(enderDest, 'UF').text = data.dest.endereco.UF
-    etree.SubElement(enderDest, 'CEP').text = ''.join(filter(str.isdigit, data.dest.endereco.CEP))
-    if getattr(data.dest.endereco, 'cPais', None):
-        etree.SubElement(enderDest, 'cPais').text = data.dest.endereco.cPais
-        etree.SubElement(enderDest, 'xPais').text = data.dest.endereco.xPais or ''
-    else:
-        etree.SubElement(enderDest, 'cPais').text = '1058'
-        etree.SubElement(enderDest, 'xPais').text = 'BRASIL'
+    if data.dest.endereco:
+        enderDest = etree.SubElement(dest, 'enderDest')
+        etree.SubElement(enderDest, 'xLgr').text = data.dest.endereco.xLgr
+        etree.SubElement(enderDest, 'nro').text = data.dest.endereco.nro
+        if getattr(data.dest.endereco, 'xCpl', None):
+            etree.SubElement(enderDest, 'xCpl').text = data.dest.endereco.xCpl
+        etree.SubElement(enderDest, 'xBairro').text = data.dest.endereco.xBairro
+        etree.SubElement(enderDest, 'cMun').text = ''.join(filter(str.isdigit, data.dest.endereco.cMun))
+        etree.SubElement(enderDest, 'xMun').text = data.dest.endereco.xMun
+        etree.SubElement(enderDest, 'UF').text = data.dest.endereco.UF
+        etree.SubElement(enderDest, 'CEP').text = ''.join(filter(str.isdigit, data.dest.endereco.CEP))
+        if getattr(data.dest.endereco, 'cPais', None):
+            etree.SubElement(enderDest, 'cPais').text = data.dest.endereco.cPais
+            etree.SubElement(enderDest, 'xPais').text = data.dest.endereco.xPais or ''
+        else:
+            etree.SubElement(enderDest, 'cPais').text = '1058'
+            etree.SubElement(enderDest, 'xPais').text = 'BRASIL'
     
     etree.SubElement(dest, 'indIEDest').text = str(data.dest.indIEDest)
     if data.dest.IE:
@@ -233,7 +234,7 @@ def build_nfe_xml(data, tenant) -> str:
     v_desc_total = sum(i.vDesc for i in data.det if getattr(i, 'vDesc', None))
     v_outro_total = sum(i.vOutro for i in data.det if getattr(i, 'vOutro', None))
     
-    v_nf_total = v_prod_total - v_desc_total + v_icms_total + v_frete_total + v_seg_total + v_outro_total # simplificado
+    v_nf_total = v_prod_total - v_desc_total + v_frete_total + v_seg_total + v_outro_total # ICMS já está embutido no valor do produto (imposto por dentro)
     
     etree.SubElement(icms_tot, 'vBC').text = f"{v_bc_total:.2f}"
     etree.SubElement(icms_tot, 'vICMS').text = f"{v_icms_total:.2f}"

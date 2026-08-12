@@ -109,15 +109,38 @@ from fastapi.security import APIKeyHeader
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
-async def get_current_tenant(api_key: str = Depends(api_key_header), db: AsyncSession = Depends(get_db)) -> Tenant:
+async def get_current_tenant(request: Request, api_key: str = Depends(api_key_header), db: AsyncSession = Depends(get_db)) -> Tenant:
+    # 1. Tenta buscar pelo Cookie (Para a Interface Web / Dashboard)
+    token = request.cookies.get("access_token")
+    if token:
+        try:
+            payload = decode_jwt_token(token)
+            user_id = payload.get("sub")
+            if user_id:
+                user = await db.get(Usuario, user_id)
+                if user:
+                    tenant = await db.get(Tenant, user.tenant_id)
+                    if tenant:
+                        return tenant
+        except JWTError:
+            pass
+
+    # 2. Tenta buscar pelo Header X-API-Key (Para Integrações de Sistemas Externos)
     if not api_key:
-        raise HTTPException(status_code=401, detail="API Key missing")
+        raise HTTPException(status_code=401, detail="Não autenticado. API Key ou Sessão ausentes.")
+    
+    # 2.1 Verifica se é a MASTER_API_KEY (Para testes no Swagger)
+    if settings.MASTER_API_KEY and api_key == settings.MASTER_API_KEY:
+        # Se usar a chave mestra, pega o primeiro Tenant do banco (já que você só tem um)
+        tenant = await db.scalar(select(Tenant))
+        if tenant:
+            return tenant
     
     api_key_hash = hashlib.sha256(api_key.encode()).hexdigest()
     
     tenant = await db.scalar(select(Tenant).where(Tenant.api_key_hash == api_key_hash))
     if not tenant:
-        raise HTTPException(status_code=401, detail="Invalid API Key")
+        raise HTTPException(status_code=401, detail="API Key inválida")
     return tenant
 
 async def get_current_user_from_cookie(request: Request, db: AsyncSession = Depends(get_db)) -> Usuario:

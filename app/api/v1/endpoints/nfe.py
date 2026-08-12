@@ -34,118 +34,159 @@ async def emitir_nfe(
     current_tenant: Tenant = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db)
 ):
-    # 1. Buscar certificado ativo
-    result = await db.execute(
-        select(Certificado)
-        .where(Certificado.tenant_id == current_tenant.id, Certificado.ativo == True)
-    )
-    cert = result.scalars().first()
-    if not cert:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nenhum certificado digital ativo encontrado. Faça upload de um certificado A1."
+    # ==========================================
+    # MODO DE SIMULAÇÃO (TESTE SEM CERTIFICADO)
+    # ==========================================
+    if settings.SIMULACAO_MODE:
+        try:
+            # Apenas constrói o XML para visualização
+            xml_str = build_nfe_xml(request_data, current_tenant)
+        except Exception as e:
+            raise HTTPException(status_code=422, detail=f"Erro ao montar XML da NF-e: {str(e)}")
+
+        chave_acesso = f"SIMULACAO{datetime.now().strftime('%Y%m%d%H%M%S')}{request_data.ide.nNF}"
+        valor_total = sum((item.vProd if item.vProd else item.qCom * item.vUnCom) for item in request_data.det)
+        now = datetime.now(timezone.utc)
+
+        nova_nfe = NotaFiscal(
+            tenant_id=current_tenant.id,
+            chave_acesso=chave_acesso,
+            numero=request_data.ide.nNF,
+            serie=request_data.ide.serie,
+            natureza_operacao=request_data.ide.natOp,
+            tp_amb=settings.SEFAZ_AMBIENTE,
+            tp_emis=request_data.ide.tpEmis,
+            xml_enviado=xml_str,
+            xml_autorizado=xml_str, # Finge que foi autorizado para poder baixar
+            data_emissao=request_data.ide.dhEmi or now,
+            data_autorizacao=now,
+            valor_total=valor_total,
+            dest_cnpj_cpf=request_data.dest.cnpj_cpf,
+            dest_nome=request_data.dest.xNome,
+            status_sefaz=100, # Autorizado o uso da NF-e
+            motivo_sefaz="Autorizado o uso da NF-e (SIMULAÇÃO)",
+            protocolo="SIM" + datetime.now().strftime('%Y%m%d%H%M%S')
         )
-
-    # 2. Descriptografar PFX
-    master_key = _get_master_key()
-    encrypted_data = {
-        "pfx_encrypted": cert.pfx_encrypted,
-        "pfx_nonce": cert.pfx_nonce,
-        "pfx_tag": cert.pfx_tag,
-        "senha_encrypted": cert.senha_encrypted,
-        "senha_nonce": cert.senha_nonce,
-        "senha_tag": cert.senha_tag,
-    }
-    try:
-        pfx_bytes, senha = decrypt_pfx(encrypted_data, master_key)
-        cert_pem, key_pem, validade = extract_cert_and_key(pfx_bytes, senha)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao descriptografar certificado: {str(e)}"
-        )
-
-    # 3. Construir XML
-    try:
-        xml_str = build_nfe_xml(request_data, current_tenant)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Erro ao montar XML da NF-e: {str(e)}"
-        )
-
-    # 4. Assinar XML
-    try:
-        xml_assinado = sign_nfe_xml(xml_str, cert_pem, key_pem)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro ao assinar XML: {str(e)}"
-        )
-
-    # 5. Validar XSD
-    erros_xsd = validate_nfe_xml(xml_assinado)
-    if erros_xsd:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"mensagem": "XML não passou na validação XSD", "erros": erros_xsd}
-        )
-
-    # 6. Extrair chave de acesso do XML assinado
-    from lxml import etree
-    root = etree.fromstring(xml_assinado.encode('utf-8'))
-    ns = {'nfe': 'http://www.portalfiscal.inf.br/nfe'}
-    infNFe = root.find('.//nfe:infNFe', namespaces=ns)
-    chave_acesso = infNFe.get('Id')[3:] if infNFe is not None else ''
-
-    # Calcular valor total dos produtos
-    valor_total = sum(
-        (item.vProd if item.vProd else item.qCom * item.vUnCom) for item in request_data.det
-    )
-
-    now = datetime.now(timezone.utc)
-
-    # 7. Salvar nota no banco
-    nova_nfe = NotaFiscal(
-        tenant_id=current_tenant.id,
-        chave_acesso=chave_acesso,
-        numero=request_data.ide.nNF,
-        serie=request_data.ide.serie,
-        natureza_operacao=request_data.ide.natOp,
-        tp_amb=settings.SEFAZ_AMBIENTE,
-        tp_emis=request_data.ide.tpEmis,
-        xml_enviado=xml_assinado,
-        data_emissao=request_data.ide.dhEmi or now,
-        valor_total=valor_total,
-        dest_cnpj_cpf=request_data.dest.cnpj_cpf,
-        dest_nome=request_data.dest.xNome,
-    )
-    db.add(nova_nfe)
-    await db.commit()
-    await db.refresh(nova_nfe)
-
-    # 8. Transmitir para SEFAZ
-    try:
-        async with SefazClient(current_tenant.uf, settings.SEFAZ_AMBIENTE, cert_pem, key_pem) as sefaz:
-            resultado = await sefaz.autorizar_nfe(xml_assinado)
-
-            nova_nfe.status_sefaz = int(resultado.get('cStat', 0))
-            nova_nfe.motivo_sefaz = resultado.get('motivo', '')
-            nova_nfe.protocolo = resultado.get('protocolo')
-            if resultado.get('xml_proc'):
-                nova_nfe.xml_autorizado = resultado['xml_proc']
-                nova_nfe.data_autorizacao = now
-
-            await db.commit()
-            await db.refresh(nova_nfe)
-    except Exception as e:
-        nova_nfe.status_sefaz = 999
-        nova_nfe.motivo_sefaz = f"Erro de comunicação: {str(e)}"
+        db.add(nova_nfe)
         await db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Erro de comunicação com a SEFAZ: {str(e)}"
+        await db.refresh(nova_nfe)
+    
+    # ==========================================
+    # MODO DE PRODUÇÃO / HOMOLOGAÇÃO REAL
+    # ==========================================
+    else:
+        # 1. Buscar certificado ativo
+        result = await db.execute(
+            select(Certificado)
+            .where(Certificado.tenant_id == current_tenant.id, Certificado.ativo == True)
         )
+        cert = result.scalars().first()
+        if not cert:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nenhum certificado digital ativo encontrado. Faça upload de um certificado A1."
+            )
+
+        # 2. Descriptografar PFX
+        master_key = _get_master_key()
+        encrypted_data = {
+            "pfx_encrypted": cert.pfx_encrypted,
+            "pfx_nonce": cert.pfx_nonce,
+            "pfx_tag": cert.pfx_tag,
+            "senha_encrypted": cert.senha_encrypted,
+            "senha_nonce": cert.senha_nonce,
+            "senha_tag": cert.senha_tag,
+        }
+        try:
+            pfx_bytes, senha = decrypt_pfx(encrypted_data, master_key)
+            cert_pem, key_pem, validade = extract_cert_and_key(pfx_bytes, senha)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao descriptografar certificado: {str(e)}"
+            )
+
+        # 3. Construir XML
+        try:
+            xml_str = build_nfe_xml(request_data, current_tenant)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Erro ao montar XML da NF-e: {str(e)}"
+            )
+
+        # 4. Assinar XML
+        try:
+            xml_assinado = sign_nfe_xml(xml_str, cert_pem, key_pem)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erro ao assinar XML: {str(e)}"
+            )
+
+        # 5. Validar XSD
+        erros_xsd = validate_nfe_xml(xml_assinado)
+        if erros_xsd:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"mensagem": "XML não passou na validação XSD", "erros": erros_xsd}
+            )
+
+        # 6. Extrair chave de acesso do XML assinado
+        from lxml import etree
+        root = etree.fromstring(xml_assinado.encode('utf-8'))
+        ns = {'nfe': 'http://www.portalfiscal.inf.br/nfe'}
+        infNFe = root.find('.//nfe:infNFe', namespaces=ns)
+        chave_acesso = infNFe.get('Id')[3:] if infNFe is not None else ''
+
+        # Calcular valor total dos produtos
+        valor_total = sum(
+            (item.vProd if item.vProd else item.qCom * item.vUnCom) for item in request_data.det
+        )
+
+        now = datetime.now(timezone.utc)
+
+        # 7. Salvar nota no banco
+        nova_nfe = NotaFiscal(
+            tenant_id=current_tenant.id,
+            chave_acesso=chave_acesso,
+            numero=request_data.ide.nNF,
+            serie=request_data.ide.serie,
+            natureza_operacao=request_data.ide.natOp,
+            tp_amb=settings.SEFAZ_AMBIENTE,
+            tp_emis=request_data.ide.tpEmis,
+            xml_enviado=xml_assinado,
+            data_emissao=request_data.ide.dhEmi or now,
+            valor_total=valor_total,
+            dest_cnpj_cpf=request_data.dest.cnpj_cpf,
+            dest_nome=request_data.dest.xNome,
+        )
+        db.add(nova_nfe)
+        await db.commit()
+        await db.refresh(nova_nfe)
+
+        # 8. Transmitir para SEFAZ
+        try:
+            async with SefazClient(current_tenant.uf, settings.SEFAZ_AMBIENTE, cert_pem, key_pem) as sefaz:
+                resultado = await sefaz.autorizar_nfe(xml_assinado)
+
+                nova_nfe.status_sefaz = int(resultado.get('cStat', 0))
+                nova_nfe.motivo_sefaz = resultado.get('motivo', '')
+                nova_nfe.protocolo = resultado.get('protocolo')
+                if resultado.get('xml_proc'):
+                    nova_nfe.xml_autorizado = resultado['xml_proc']
+                    nova_nfe.data_autorizacao = now
+
+                await db.commit()
+                await db.refresh(nova_nfe)
+        except Exception as e:
+            nova_nfe.status_sefaz = 999
+            nova_nfe.motivo_sefaz = f"Erro de comunicação: {str(e)}"
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Erro de comunicação com a SEFAZ: {str(e)}"
+            )
 
     return NFeResponse(
         chave_acesso=nova_nfe.chave_acesso,

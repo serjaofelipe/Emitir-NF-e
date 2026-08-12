@@ -3,10 +3,57 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import create_api_key, hash_password, verify_password, create_jwt_token
 from app.schemas.tenant import TenantCreate, TenantComApiKey
-from app.schemas.auth import LoginRequest, LoginResponse, UsuarioCreate, UsuarioResponse
+from app.schemas.auth import LoginRequest, LoginResponse, UsuarioCreate, UsuarioResponse, RegisterRequest, RegisterResponse
 from app.models import Tenant, Usuario
 
 router = APIRouter()
+
+@router.post("/register", response_model=RegisterResponse)
+async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    from sqlalchemy import select
+    # Verifica se email já existe
+    result = await db.execute(select(Usuario).where(Usuario.email == req.usuario_email))
+    if result.scalars().first():
+        raise HTTPException(status_code=400, detail="E-mail já cadastrado.")
+
+    # Criar Tenant
+    raw, _ = create_api_key()
+    api_key_raw = "sk_" + raw
+    new_tenant = Tenant(
+        cnpj=req.empresa_cnpj,
+        razao_social=req.empresa_razao_social,
+        inscricao_estadual="ISENTO",
+        uf="SP", # Fixo para testes
+        crt=1, # 1 = Simples Nacional
+        cod_municipio="3550308", # SP Capital
+        nome_municipio="São Paulo",
+        logradouro="Rua Teste",
+        numero="123",
+        bairro="Centro",
+        cep="01001000",
+        api_key_hash=hash_password(api_key_raw)
+    )
+    db.add(new_tenant)
+    try:
+        await db.flush() # Para pegar o ID do tenant
+
+        # Criar Usuario
+        new_user = Usuario(
+            nome=req.usuario_nome,
+            email=req.usuario_email,
+            senha_hash=hash_password(req.usuario_senha),
+            tenant_id=new_tenant.id
+        )
+        db.add(new_user)
+        await db.commit()
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=f"Erro ao salvar no banco de dados. Verifique se todos os campos estão preenchidos corretamente. (Erro interno: {str(e)})")
+
+    return RegisterResponse(
+        mensagem="Conta criada com sucesso!",
+        api_key=api_key_raw
+    )
 
 @router.post("/tenants", response_model=TenantComApiKey)
 async def create_tenant(tenant_in: TenantCreate, db: AsyncSession = Depends(get_db)):

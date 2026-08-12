@@ -161,12 +161,15 @@ def generate_danfe_pdf(xml_proc: str) -> bytes:
 
     if chave:
         try:
-            barcode_obj = code128.Code128(chave, barHeight=1.0*cm, barWidth=0.9)
-            barcode_obj.drawOn(c, barcode_x + 2*mm, header_y + header_h - 1.5*cm)
+            barcode_obj = code128.Code128(chave, barHeight=1.0*cm, barWidth=0.65)
+            # Centraliza o barcode
+            bc_width = barcode_obj.width
+            bc_x = barcode_x + (barcode_w - bc_width) / 2
+            barcode_obj.drawOn(c, bc_x, header_y + header_h - 1.5*cm)
         except Exception:
             pass
-        c.setFont('Helvetica', 6)
-        c.drawCentredString(barcode_x + barcode_w/2, header_y + header_h - 1.8*cm, _format_chave(chave))
+        c.setFont('Helvetica-Bold', 6)
+        c.drawCentredString(barcode_x + barcode_w/2, header_y + header_h - 1.85*cm, _format_chave(chave))
 
     # Protocolo
     if nProt:
@@ -190,7 +193,7 @@ def generate_danfe_pdf(xml_proc: str) -> bytes:
     c.rect(margin + usable_w * 0.7, y_cursor - row_h, usable_w * 0.3, row_h)
     c.setFont('Helvetica', 5)
     c.drawString(margin + usable_w * 0.7 + 1*mm, y_cursor - 3*mm, 'CHAVE DE ACESSO')
-    c.setFont('Helvetica', 6.5)
+    c.setFont('Helvetica', 5.5)
     c.drawString(margin + usable_w * 0.7 + 1*mm, y_cursor - row_h + 2*mm, _format_chave(chave))
 
     y_cursor -= row_h

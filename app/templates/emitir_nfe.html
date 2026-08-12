@@ -103,22 +103,54 @@
         btn.innerHTML = 'Enviando...';
         msg.classList.add('hidden');
         
+        // Mapeando produtos do form para o formato do NFeProduto do Pydantic
+        const produtosHtml = Array.from(document.querySelectorAll('#produtosBody tr'));
+        const det = produtosHtml.map((tr, index) => {
+            const qtd = parseFloat(tr.querySelector('.qtd-input').value);
+            const vUn = parseFloat(tr.querySelector('.vunit-input').value);
+            return {
+                nItem: index + 1,
+                cProd: `PROD${index+1}`,
+                xProd: tr.querySelector('.desc-input').value,
+                NCM: "62044200", // Padrão
+                CFOP: "5102", // Padrão de venda dentro do estado
+                uCom: "UN",
+                qCom: qtd,
+                vUnCom: vUn,
+                impostos: {
+                    icms: { CST: "00", CSOSN: "102", modBC: 3, vBC: qtd * vUn, pICMS: 18, vICMS: (qtd * vUn) * 0.18 },
+                    pis: { CST: "07", vBC: 0, pPIS: 0, vPIS: 0 },
+                    cofins: { CST: "07", vBC: 0, pCOFINS: 0, vCOFINS: 0 }
+                }
+            };
+        });
+
+        // Somar o valor total para o pagamento
+        const vTotal = det.reduce((acc, p) => acc + (p.qCom * p.vUnCom), 0);
+
         const payload = {
-            destinatario: {
-                cpf_cnpj: document.getElementById('destCnpjCpf').value,
-                nome: document.getElementById('destNome').value
+            ide: {
+                nNF: Math.floor(Math.random() * 1000) + 1, // Gerando número aleatório para o teste
+                serie: 1
             },
-            produtos: Array.from(document.querySelectorAll('#produtosBody tr')).map(tr => ({
-                descricao: tr.querySelector('.desc-input').value,
-                quantidade: parseFloat(tr.querySelector('.qtd-input').value),
-                valor_unitario: parseFloat(tr.querySelector('.vunit-input').value)
-            }))
+            dest: {
+                cnpj_cpf: document.getElementById('destCnpjCpf').value.replace(/[^0-9]/g, ''),
+                xNome: document.getElementById('destNome').value,
+                indIEDest: 9 // Não Contribuinte
+            },
+            det: det,
+            pag: [{
+                tPag: '01', // Dinheiro
+                vPag: vTotal
+            }]
         };
         
         try {
             const res = await fetch('/api/v1/nfe/emitir', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(payload)
             });
             
@@ -127,11 +159,16 @@
             msg.classList.remove('hidden', 'bg-emerald-500/10', 'text-emerald-400', 'bg-rose-500/10', 'text-rose-400');
             if (res.ok) {
                 msg.classList.add('bg-emerald-500/10', 'text-emerald-400', 'border', 'border-emerald-500/20');
-                msg.innerHTML = `<strong>NF-e Emitida com sucesso!</strong><br>Chave: ${data.chave}`;
+                msg.innerHTML = `<strong>NF-e Emitida com sucesso!</strong><br>Chave: ${data.chave_acesso}`;
                 document.getElementById('nfeForm').reset();
             } else {
                 msg.classList.add('bg-rose-500/10', 'text-rose-400', 'border', 'border-rose-500/20');
-                msg.innerText = data.detail || 'Erro ao emitir NF-e';
+                if (Array.isArray(data.detail)) {
+                    // Tratar erro de validação do Pydantic (422 Unprocessable Entity)
+                    msg.innerText = "Campos inválidos: " + data.detail.map(d => d.msg).join(', ');
+                } else {
+                    msg.innerText = data.detail || 'Erro ao emitir NF-e';
+                }
             }
         } catch (err) {
             msg.classList.remove('hidden');

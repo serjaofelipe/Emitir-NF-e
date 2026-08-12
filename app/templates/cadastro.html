@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Cadastro - SaaS NF-e{% endblock %}
+
+{% block content %}
+<div class="min-h-[80vh] flex items-center justify-center">
+    <div class="max-w-md w-full bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm p-8 shadow-2xl">
+        <div class="text-center mb-8">
+            <h2 class="text-3xl font-bold text-white mb-2">Criar Conta</h2>
+            <p class="text-gray-400 text-sm">Preencha os dados da sua empresa para testar o emissor.</p>
+        </div>
+
+        <form id="cadastroForm" class="space-y-5">
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1">Razão Social</label>
+                <input type="text" id="razaoSocial" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="Ex: Empresa de Teste LTDA" required>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1">CNPJ</label>
+                <input type="text" id="cnpj" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="Somente números" required>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1">Seu Nome</label>
+                <input type="text" id="nome" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="João da Silva" required>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1">E-mail de Acesso</label>
+                <input type="email" id="email" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="seu@email.com" required>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1">Senha</label>
+                <input type="password" id="senha" class="w-full bg-black/20 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all" placeholder="••••••••" required>
+            </div>
+
+            <button type="submit" id="btnSubmit" class="w-full py-3 px-4 bg-indigo-500 hover:bg-indigo-600 text-white font-medium rounded-lg shadow-lg shadow-indigo-500/25 transition-all mt-4">
+                Criar Minha Conta
+            </button>
+            
+            <div id="errorMsg" class="hidden mt-4 p-3 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 text-sm text-center"></div>
+            <div id="successMsg" class="hidden mt-4 p-3 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-sm text-center">
+                Conta criada! Sua API Key foi gerada.<br>Você será redirecionado para o Login...
+            </div>
+        </form>
+
+        <div class="mt-6 text-center text-sm text-gray-400">
+            Já tem uma conta? <a href="/login" class="text-indigo-400 hover:text-indigo-300 transition-colors">Faça login</a>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('cadastroForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmit');
+    const errorMsg = document.getElementById('errorMsg');
+    const successMsg = document.getElementById('successMsg');
+    
+    btn.disabled = true;
+    btn.innerHTML = 'Criando...';
+    errorMsg.classList.add('hidden');
+    
+    const payload = {
+        empresa_razao_social: document.getElementById('razaoSocial').value,
+        empresa_cnpj: document.getElementById('cnpj').value.replace(/\D/g, ''),
+        usuario_nome: document.getElementById('nome').value,
+        usuario_email: document.getElementById('email').value,
+        usuario_senha: document.getElementById('senha').value
+    };
+
+    try {
+        const res = await fetch('/api/v1/auth/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+            successMsg.classList.remove('hidden');
+            setTimeout(() => {
+                window.location.href = '/login';
+            }, 3000);
+        } else {
+            errorMsg.innerText = data.detail || 'Erro ao criar conta';
+            errorMsg.classList.remove('hidden');
+            btn.disabled = false;
+            btn.innerHTML = 'Criar Minha Conta';
+        }
+    } catch (err) {
+        errorMsg.innerText = 'Erro de conexão';
+        errorMsg.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = 'Criar Minha Conta';
+    }
+});
+</script>
+{% endblock %}

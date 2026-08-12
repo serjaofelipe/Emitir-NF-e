@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.cors import CORSMiddleware
@@ -56,39 +56,43 @@ async def root_redirect():
 from app.core.database import get_db
 from app.core.security import decode_jwt_token
 
-@app.get("/dashboard/login")
-async def dashboard_login(request: Request):
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
     return templates.TemplateResponse("login.html", {"request": request})
+
+@app.get("/cadastro", response_class=HTMLResponse)
+async def cadastro_page(request: Request):
+    return templates.TemplateResponse("cadastro.html", {"request": request})
 
 @app.get("/dashboard")
 async def dashboard_home(request: Request):
     token = request.cookies.get("access_token")
     if not token:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     try:
         payload = decode_jwt_token(token)
     except Exception:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     return templates.TemplateResponse("dashboard.html", {"request": request, "user_name": payload.get("nome", "")})
 
 @app.get("/dashboard/emitir")
 async def dashboard_emitir(request: Request):
     token = request.cookies.get("access_token")
     if not token:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     try:
         decode_jwt_token(token)
     except Exception:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     return templates.TemplateResponse("emitir_nfe.html", {"request": request})
 
 @app.get("/dashboard/notas")
 async def dashboard_notas(request: Request):
     token = request.cookies.get("access_token")
     if not token:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     try:
         decode_jwt_token(token)
     except Exception:
-        return RedirectResponse(url="/dashboard/login")
+        return RedirectResponse(url="/login")
     return templates.TemplateResponse("listar_nfe.html", {"request": request})

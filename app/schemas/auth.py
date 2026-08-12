@@ -24,3 +24,14 @@ class UsuarioResponse(BaseModel):
     tenant_id: int
     ativo: bool
     created_at: datetime
+
+class RegisterRequest(BaseModel):
+    empresa_razao_social: str
+    empresa_cnpj: str
+    usuario_nome: str
+    usuario_email: EmailStr
+    usuario_senha: str
+
+class RegisterResponse(BaseModel):
+    mensagem: str
+    api_key: str

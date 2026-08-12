@@ -120,19 +120,22 @@
             
             tbody.innerHTML = data.map(nota => {
                 let statusBadge = '';
-                if(nota.status === 'Autorizada') statusBadge = '<span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 rounded-full text-xs font-medium border border-emerald-500/20">Autorizada</span>';
-                else if(nota.status === 'Rejeitada') statusBadge = '<span class="px-2.5 py-1 bg-rose-500/10 text-rose-400 rounded-full text-xs font-medium border border-rose-500/20">Rejeitada</span>';
+                // 100 é o código da SEFAZ para Autorizado o uso da NF-e
+                const isAutorizada = nota.status_sefaz === 100;
+                
+                if(isAutorizada) statusBadge = '<span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 rounded-full text-xs font-medium border border-emerald-500/20">Autorizada</span>';
+                else if(nota.status_sefaz && nota.status_sefaz !== 100 && nota.status_sefaz !== 0) statusBadge = '<span class="px-2.5 py-1 bg-rose-500/10 text-rose-400 rounded-full text-xs font-medium border border-rose-500/20">Rejeitada</span>';
                 else statusBadge = '<span class="px-2.5 py-1 bg-amber-500/10 text-amber-400 rounded-full text-xs font-medium border border-amber-500/20">Pendente</span>';
                 
                 return `
                     <tr class="hover:bg-white/5 transition-colors">
-                        <td class="px-6 py-4 font-mono text-gray-300 text-xs">${nota.chave || 'N/A'}</td>
+                        <td class="px-6 py-4 font-mono text-gray-300 text-xs">${nota.chave_acesso || 'N/A'}</td>
                         <td class="px-6 py-4">${statusBadge}</td>
                         <td class="px-6 py-4 text-gray-400">${nota.data_emissao ? new Date(nota.data_emissao).toLocaleDateString('pt-BR') : '-'}</td>
                         <td class="px-6 py-4 space-x-3">
-                            ${nota.chave && nota.status === 'Autorizada' ? `
-                                <a href="/api/v1/nfe/${nota.chave}/danfe" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-medium text-xs uppercase tracking-wider">DANFE</a>
-                                <a href="/api/v1/nfe/${nota.chave}/xml" target="_blank" class="text-purple-400 hover:text-purple-300 font-medium text-xs uppercase tracking-wider">XML</a>
+                            ${nota.chave_acesso && isAutorizada ? `
+                                <a href="/api/v1/nfe/${nota.chave_acesso}/danfe" target="_blank" class="text-indigo-400 hover:text-indigo-300 font-medium text-xs uppercase tracking-wider">DANFE</a>
+                                <a href="/api/v1/nfe/${nota.chave_acesso}/xml" target="_blank" class="text-purple-400 hover:text-purple-300 font-medium text-xs uppercase tracking-wider">XML</a>
                             ` : '-'}
                         </td>
                     </tr>
