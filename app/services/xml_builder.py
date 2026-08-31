@@ -90,7 +90,7 @@ def build_nfe_xml(data, tenant) -> str:
     if getattr(tenant, 'telefone', None):
         etree.SubElement(enderEmit, 'fone').text = ''.join(filter(str.isdigit, tenant.telefone))
     
-    etree.SubElement(emit, 'IE').text = ''.join(filter(str.isdigit, tenant.inscricao_estadual))
+    etree.SubElement(emit, 'IE').text = 'ISENTO' if tenant.inscricao_estadual.upper() == 'ISENTO' else ''.join(filter(str.isdigit, tenant.inscricao_estadual))
     etree.SubElement(emit, 'CRT').text = str(tenant.crt)
     
     dest = etree.SubElement(infNFe, 'dest')
